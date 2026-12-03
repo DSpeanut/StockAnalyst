@@ -2,6 +2,7 @@
 
 Run:  .venv/bin/python -m stockanalyst.ingestion.pipeline            # every downloaded filing in the manifest
       .venv/bin/python -m stockanalyst.ingestion.pipeline AAPL MSFT  # specific tickers
+      .venv/bin/python -m stockanalyst.ingestion.pipeline --forms 8-K # only the 8-Ks (events)
 Idempotent: a filing's child rows are replaced as a unit; concept_map and derived_metrics are rebuilt each run.
 """
 from __future__ import annotations
@@ -41,8 +42,11 @@ def _parse_one(job: tuple) -> dict:
             res["facts"] = [(accession, ticker, f.concept, f.value, f.unit, f.period_start, f.period_end,
                              doc.fiscal_year, doc.fiscal_period, f.dimension, filed) for f in doc.facts]
         else:
-            res["events"] = [(accession, e.item_code, report_date, e.category, e.summary, e.officer_name,
-                              e.officer_action, e.has_press_release) for e in extract_events(sections)]
+            # an item's own date wins over the filing's report date, unless it is later than the filing itself
+            res["events"] = [(accession, e.item_code,
+                              e.event_date if e.event_date and (filed is None or e.event_date <= filed) else report_date,
+                              e.category, e.summary, e.officer_name, e.officer_action, e.has_press_release)
+                             for e in extract_events(sections)]
     except Exception as exc:  # one bad filing must not stop the batch
         res["error"] = f"{type(exc).__name__}: {exc}"[:300]
     return res
@@ -60,12 +64,13 @@ class PipelineResult:
     failed: list[str] = field(default_factory=list)
 
 
-def run_pipeline(tickers: tuple[str, ...] | None = None, workers: int | None = None) -> PipelineResult:
+def run_pipeline(tickers: tuple[str, ...] | None = None, workers: int | None = None,
+                 forms: tuple[str, ...] | None = None) -> PipelineResult:
     settings = load_settings()
     db_path = ROOT / settings.raw.get("paths", {}).get("duckdb", "data/duckdb/stockanalyst.duckdb")
     result = PipelineResult()
     with ManifestStore(db_path) as store:
-        jobs = store.downloaded_filings(tickers)
+        jobs = store.downloaded_filings(tickers, forms)
         with ProcessPoolExecutor(max_workers=workers or max(1, (os.cpu_count() or 2) - 1)) as pool:
             futures = {pool.submit(_parse_one, job): job for job in jobs}
             for done, fut in enumerate(as_completed(futures), 1):
@@ -102,9 +107,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument("tickers", nargs="*", help="Tickers to parse (default: every downloaded filing)")
     parser.add_argument("--workers", type=int, default=None, help="Parser processes (default: CPUs - 1)")
+    parser.add_argument("--forms", nargs="+", choices=["8-K", "10-Q", "10-K"], default=None,
+                        help="Only re-parse these forms (default: all)")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
-    res = run_pipeline(tuple(t.upper() for t in args.tickers) or None, args.workers)
+    res = run_pipeline(tuple(t.upper() for t in args.tickers) or None, args.workers,
+                       tuple(args.forms) if args.forms else None)
     print(f"\nFilings: {res.filings} | sections: {res.sections} | facts: {res.facts} | events: {res.events} "
           f"| derived metrics: {res.derived}")
     for label, items in (("NO SECTIONS", res.no_sections), ("NO FACTS", res.no_facts), ("FAILED", res.failed)):

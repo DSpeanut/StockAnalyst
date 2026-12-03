@@ -50,14 +50,16 @@ class ManifestStore:
                 [v for row in batch for v in row],
             )
 
-    def downloaded_filings(self, tickers: tuple[str, ...] | None = None) -> list[tuple]:
+    def downloaded_filings(self, tickers: tuple[str, ...] | None = None,
+                           forms: tuple[str, ...] | None = None) -> list[tuple]:
         """(accession, ticker, form, filing_date, report_date, local_path) of every downloaded filing."""
         sql = ("SELECT accession, ticker, form, filing_date, report_date, local_path FROM filings "
                "WHERE status='downloaded' AND local_path IS NOT NULL")
         params: list = []
-        if tickers:
-            sql += f" AND ticker IN ({', '.join('?' * len(tickers))})"
-            params = list(tickers)
+        for column, values in (("ticker", tickers), ("form", forms)):
+            if values:
+                sql += f" AND {column} IN ({', '.join('?' * len(values))})"
+                params += list(values)
         return self.con.execute(sql + " ORDER BY ticker, form, filing_date", params).fetchall()
 
     def replace_parsed(self, accession: str, sections: list[tuple], facts: list[tuple], events: list[tuple]) -> None:

@@ -1,6 +1,6 @@
 """Manual batch: for each ticker, download the latest 8-K, 10-Q and 10-K and record them in DuckDB.
 
-Run:  .venv/bin/python -m stockanalyst.ingestion.batch            # all 50 tickers
+Run:  .venv/bin/python -m stockanalyst.ingestion.batch            # all 100 tickers
       .venv/bin/python -m stockanalyst.ingestion.batch AAPL MSFT  # specific tickers
 Idempotent: files already on disk are not re-downloaded; manifest rows are upserted by accession.
 """
@@ -11,7 +11,7 @@ import logging
 from dataclasses import dataclass, field
 
 from stockanalyst.config import ROOT, Settings, load_settings
-from stockanalyst.constants import FILING_FORMS, TOP_50_TICKERS
+from stockanalyst.constants import FILING_FORMS, WATCHLIST_TICKERS
 from stockanalyst.ingestion.edgar_client import EdgarClient, FilingFetcher
 from stockanalyst.storage.duckdb_store import ManifestStore
 
@@ -25,7 +25,7 @@ class BatchResult:
     missing: list[str] = field(default_factory=list)  # "TICKER form" with no filing found
 
 
-def run_batch(tickers: tuple[str, ...] = TOP_50_TICKERS, settings: Settings | None = None) -> BatchResult:
+def run_batch(tickers: tuple[str, ...] = WATCHLIST_TICKERS, settings: Settings | None = None) -> BatchResult:
     settings = settings or load_settings()
     db_path = ROOT / settings.raw.get("paths", {}).get("duckdb", "data/duckdb/stockanalyst.duckdb")
     result = BatchResult()
@@ -64,10 +64,10 @@ def run_batch(tickers: tuple[str, ...] = TOP_50_TICKERS, settings: Settings | No
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("tickers", nargs="*", help="Tickers to ingest (default: the top-50 watchlist)")
+    parser.add_argument("tickers", nargs="*", help="Tickers to ingest (default: the 100-ticker watchlist)")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
-    tickers = tuple(t.upper() for t in args.tickers) or TOP_50_TICKERS
+    tickers = tuple(t.upper() for t in args.tickers) or WATCHLIST_TICKERS
     res = run_batch(tickers)
     print(f"\nDownloaded: {res.downloaded} | Failed: {len(res.failed)} | Missing: {len(res.missing)}")
     for line in res.failed:

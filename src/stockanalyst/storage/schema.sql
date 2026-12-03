@@ -21,6 +21,20 @@ CREATE INDEX IF NOT EXISTS idx_filings_ticker_form ON filings (ticker, form, fil
 -- upsert_filing()'s INSERT OR REPLACE (delete + insert) would be rejected while child rows exist.
 -- Ingestion replaces a filing's child rows in one go (delete by accession, then insert).
 
+-- Exhibits fetched alongside an 8-K: Exhibit 99.1 is the press release, where earnings text and quotes live.
+-- Stored next to the filing's primary document under data/raw/{cik}/{accession}/.
+CREATE TABLE IF NOT EXISTS exhibits (
+    accession  VARCHAR NOT NULL,            -- filings.accession
+    exhibit_no VARCHAR NOT NULL,            -- '99.1'
+    document   VARCHAR,
+    url        VARCHAR,
+    local_path VARCHAR,
+    size_bytes BIGINT,
+    status     VARCHAR NOT NULL,            -- downloaded | failed
+    error      VARCHAR,
+    PRIMARY KEY (accession, exhibit_no)
+);
+
 -- One row per parsed section of a filing. Text lives in the vector store; this keeps only metadata.
 CREATE TABLE IF NOT EXISTS sections (
     accession   VARCHAR NOT NULL,           -- filings.accession

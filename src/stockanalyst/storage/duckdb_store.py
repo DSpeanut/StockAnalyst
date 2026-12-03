@@ -79,6 +79,17 @@ class ManifestStore:
             self.con.execute("ROLLBACK")
             raise
 
+    def upsert_exhibit(self, accession: str, exhibit_no: str, document: str | None, url: str | None,
+                       local_path: Path | None, size_bytes: int | None, status: str, error: str | None = None) -> None:
+        self.con.execute("INSERT OR REPLACE INTO exhibits VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                         [accession, exhibit_no, document, url, str(local_path) if local_path else None,
+                          size_bytes, status, error])
+
+    def exhibit_paths(self, accession: str) -> list[tuple[str, str]]:
+        """(exhibit_no, local_path) of the exhibits downloaded for a filing."""
+        return self.con.execute("SELECT exhibit_no, local_path FROM exhibits WHERE accession=? AND status='downloaded' "
+                                "ORDER BY exhibit_no", [accession]).fetchall()
+
     def load_concept_map(self, rows: list[tuple]) -> None:
         self.con.execute("DELETE FROM concept_map")
         self._insert("concept_map", ("concept", "metric_key", "statement", "sign", "unit", "priority"), rows)

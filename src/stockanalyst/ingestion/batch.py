@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from stockanalyst.config import ROOT, Settings, load_settings
 from stockanalyst.constants import FILING_FORMS, WATCHLIST_TICKERS
 from stockanalyst.ingestion.edgar_client import EdgarClient, FilingFetcher
+from stockanalyst.ingestion.exhibits import download_exhibits
 from stockanalyst.storage.duckdb_store import ManifestStore
 
 log = logging.getLogger("batch")
@@ -53,6 +54,8 @@ def run_batch(tickers: tuple[str, ...] = WATCHLIST_TICKERS, settings: Settings |
                 try:
                     path = fetcher.download(ref)
                     store.upsert_filing(ref, "downloaded", path, path.stat().st_size)
+                    if form == "8-K":
+                        download_exhibits(fetcher.client, store, ref.accession, ref.cik, ref.primary_document, path)
                     result.downloaded += 1
                     log.info("[%d/%d] %s %s %s ok", i, len(tickers), ticker, form, ref.filing_date)
                 except Exception as exc:

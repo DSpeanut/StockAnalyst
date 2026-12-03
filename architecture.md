@@ -13,7 +13,7 @@ It has persistent memory, and every run is traced (MLflow) and evaluated (RAGAS)
 
 | Topic | Decision |
 |---|---|
-| Universe | Top-50 watchlist (user-provided) + on-demand tickers |
+| Universe | 100-ticker watchlist (user-provided) + on-demand tickers |
 | Filing detection | Daily batch (EDGAR daily index) |
 | Stack | Local-first, with swappable interfaces so a cloud move is possible later |
 | Vector DB | LanceDB (embedded, hybrid dense + FTS search). Pinecone/Milvus/OpenSearch are the upgrade path if scale demands it. |
@@ -141,7 +141,7 @@ Contents: financial metrics, risk factors and MD&A (with period-over-period chan
 ```
 StockAnalyst/
 ├── architecture.md
-├── config/              # tickers.yaml (top-50), settings
+├── config/              # tickers.yaml (100-ticker watchlist), settings
 ├── prompts/             # source files synced to the MLflow Prompt Registry
 ├── src/
 │   ├── ingestion/       # scheduler, fetcher, parser, chunker, embedder
@@ -168,7 +168,7 @@ StockAnalyst/
 
 ## 7. Open Items
 
-- [ ] Top-50 ticker list (`config/tickers.yaml`)
+- [ ] 100-ticker list (`config/tickers.yaml`)
 - [ ] Agent prompt text and report output template (to register in the MLflow Prompt Registry)
 - [ ] LLM and embedding model choices (default proposal: Claude for reasoning, a local embedding model)
 - [ ] Orchestration framework: LangGraph vs a custom loop

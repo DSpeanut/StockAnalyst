@@ -39,6 +39,21 @@ def test_8k_item_headings_inside_table_and_split_label():
     assert [s.item_code for s in parse_8k(split)] == ["5.02"]
 
 
+def test_8k_table_of_contents_does_not_duplicate_items():
+    html = f"""<html><body>{COVER}
+    <p>Table of Contents</p>
+    <p>Item 2.02 Results of Operations and Financial Condition. 3</p>
+    <p>Item 9.01 Financial Statements and Exhibits. 3</p>
+    <p>Item 2.02 Results of Operations and Financial Condition.</p>
+    <p>On October 29, 2026, the company announced its third quarter results.</p>
+    <p>Item 9.01 Financial Statements and Exhibits.</p><p>(d) Exhibits.</p>
+    <p>SIGNATURES</p></body></html>"""
+    secs = parse_8k(html)
+    assert [s.item_code for s in secs] == ["2.02", "9.01"]
+    assert "third quarter results" in secs[0].text
+    assert secs[1].text == "(d) Exhibits."  # not the longer table-of-contents leftovers
+
+
 PERIODIC = """<html><body>
 <table><tr><td>Item 1.</td><td>Financial Statements</td><td>3</td></tr>
        <tr><td>Item 2.</td><td>MD&amp;A</td><td>9</td></tr>

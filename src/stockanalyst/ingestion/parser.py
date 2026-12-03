@@ -263,6 +263,8 @@ def parse_8k(html: str) -> list[Section]:
         headings.append({"line": i, "code": m.group(1), "title": title, "part": "", "skip": skip})
     if not headings:
         return []
+    # some 8-Ks open with a table of contents listing every item; the real heading is the last occurrence
+    headings = sorted({h["code"]: h for h in headings}.values(), key=lambda h: h["line"])
     return _finish("8-K", headings, lines, tables, _end_line(lines, headings[-1]["line"]), dedupe=False)
 
 

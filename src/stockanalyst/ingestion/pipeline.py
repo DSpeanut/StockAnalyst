@@ -13,6 +13,8 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import duckdb
+
 from stockanalyst.config import ROOT, load_settings
 from stockanalyst.ingestion.concept_map import CONCEPT_MAP
 from stockanalyst.ingestion.derived import compute_derived
@@ -73,7 +75,12 @@ def run_pipeline(tickers: tuple[str, ...] | None = None, workers: int | None = N
                     result.failed.append(f"{tag}: {res['error']}")
                     log.error("[%d/%d] %s failed: %s", done, len(jobs), tag, res["error"])
                     continue
-                store.replace_parsed(res["accession"], res["sections"], res["facts"], res["events"])
+                try:
+                    store.replace_parsed(res["accession"], res["sections"], res["facts"], res["events"])
+                except duckdb.Error as exc:  # rolled back; keep going with the other filings
+                    result.failed.append(f"{tag}: {exc}"[:300])
+                    log.error("[%d/%d] %s not saved: %s", done, len(jobs), tag, exc)
+                    continue
                 result.filings += 1
                 result.sections += len(res["sections"])
                 result.facts += len(res["facts"])

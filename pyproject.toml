@@ -10,7 +10,7 @@ dependencies = [
   "pyyaml",
   "typer",
   "duckdb",
-  "lancedb",
+  "lancedb>=0.25,<0.26",  # newest release with a prebuilt Intel-Mac wheel; relax on Apple silicon
   "beautifulsoup4",
   "lxml",
   "mlflow",

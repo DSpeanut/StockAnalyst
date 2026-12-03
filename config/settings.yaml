@@ -7,11 +7,14 @@ paths:
   duckdb: data/duckdb/stockanalyst.duckdb
   lancedb: data/lancedb
 embedding:
-  model: TBD
-  dimension: TBD
-chunking:
-  target_tokens: 650
-  overlap_tokens: 80
+  provider: openai              # key is read from the OPENAI_API_KEY environment variable
+  model: text-embedding-3-small
+  dimension: 1536
+  batch_size: 128
+chunking:                       # chunker defaults; see ingestion/chunker.py
+  periodic_tokens: 700          # 10-Q / 10-K
+  periodic_overlap: 0.15
+  eightk_max_tokens: 1500       # 8-K item or exhibit, no overlap
 backfill:
   annual_quarterly_years: 3
   eightk_months: 12
